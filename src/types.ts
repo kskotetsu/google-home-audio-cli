@@ -45,4 +45,5 @@ export const EXIT_CODES = {
   TRANSCODE_FAILED: 5,
   NETWORK_FAILED: 6,
   PLAYBACK_FAILED: 7,
+  SYNTHESIS_FAILED: 8,
 } as const;

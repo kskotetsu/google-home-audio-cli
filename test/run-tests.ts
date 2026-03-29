@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdir as fsMkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 
 import { detectAudioFormat } from "../src/audio.js";
 import { startMediaServer } from "../src/media-server.js";
 import { selectDeviceFromAnswer } from "../src/prompt.js";
+import { resolveStyleBertVits2Assets, resolveStyleBertVits2Python, resolveStyleBertVits2Root } from "../src/style-bert-vits2.js";
 import { normalizeAudio } from "../src/transcode.js";
 import { CliError, type CastDevice } from "../src/types.js";
 
@@ -99,6 +100,30 @@ async function main(): Promise<void> {
         process.env.HOMEPATH = originalHomePath;
       }
       await rm(tempHome, { recursive: true, force: true });
+    }
+  });
+
+  await run("resolveStyleBertVits2 helpers find the expected sibling paths", async () => {
+    const tempRoot = await mkdtemp(path.join(os.tmpdir(), "ghh-sbv2-"));
+    const modelDir = path.join(tempRoot, "model_assets", "jvnv-F1-jp");
+    await fsMkdir(modelDir, { recursive: true });
+    await writeFile(path.join(modelDir, "config.json"), "{}");
+    await writeFile(path.join(modelDir, "style_vectors.npy"), "vectors");
+    await writeFile(path.join(modelDir, "jvnv-F1-jp_e160_s14000.safetensors"), "model");
+
+    try {
+      assert.equal(resolveStyleBertVits2Root(tempRoot), path.resolve(tempRoot));
+      const assets = await resolveStyleBertVits2Assets(tempRoot, "jvnv-F1-jp");
+      assert.equal(assets.modelDir, path.resolve(modelDir));
+      assert.equal(assets.configPath, path.join(path.resolve(modelDir), "config.json"));
+      assert.equal(assets.styleVectorsPath, path.join(path.resolve(modelDir), "style_vectors.npy"));
+      assert.equal(assets.modelPath, path.join(path.resolve(modelDir), "jvnv-F1-jp_e160_s14000.safetensors"));
+      assert.equal(
+        resolveStyleBertVits2Python(path.join(tempRoot, "venv_uv", "Scripts", "python.exe")),
+        path.resolve(tempRoot, "venv_uv", "Scripts", "python.exe"),
+      );
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
     }
   });
 }
